@@ -1,211 +1,530 @@
-import React, { useRef } from 'react';
-import { Search, User, ArrowRightLeft, Target, Check, X, HelpCircle, Activity, TrendingUp } from 'lucide-react';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
+import React, { useRef, useState } from 'react';
+import { Search, User, ArrowRightLeft, Target, Check, X, HelpCircle, Activity, TrendingUp, Zap } from 'lucide-react';
 import heroBg from '../assets/hero3.jpg';
 
+/* ── 8 hardcoded questions ── */
+const QUESTIONS = [
+    'Does your player play for India?',
+    'Is your player currently active?',
+    'Is your player a batsman?',
+    'Is your player right-handed?',
+    'Is your player under 30 years old?',
+    'Has your player played Test cricket?',
+    'Does your player keep wickets?',
+    'Has your player played in the IPL?',
+];
+
+const CONFIDENCE = [30, 40, 52, 60, 68, 74, 80, 90];
+
+const players = [
+    { rank: 1, name: 'Shubman Gill', role: 'Batsman · India', pct: 64, primary: true },
+    { rank: 2, name: 'Ishan Kishan', role: 'WK-Batsman · India', pct: 22, primary: false },
+    { rank: 3, name: 'Ruturaj Gaikwad', role: 'Batsman · India', pct: 14, primary: false },
+    { rank: 4, name: 'Yashasvi Jaiswal', role: 'Batsman · India', pct: 8, primary: false },
+    { rank: 5, name: 'Shreyas Iyer', role: 'Batsman · India', pct: 5, primary: false },
+    { rank: 6, name: 'Sanju Samson', role: 'WK-Batsman · India', pct: 3, primary: false },
+    { rank: 7, name: 'KL Rahul', role: 'WK-Batsman · India', pct: 2, primary: false },
+];
+
+const answerColor = (a) => {
+    if (a === 'Yes') return { bg: 'rgba(16,185,129,0.15)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)' };
+    if (a === 'No') return { bg: 'rgba(239,68,68,0.15)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)' };
+    return { bg: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)' };
+};
+
+/* ── Glassmorphism style helpers ── */
+const glass = {
+    card: {
+        background: 'rgba(255,255,255,0.12)',
+        backdropFilter: 'blur(24px)',
+        WebkitBackdropFilter: 'blur(24px)',
+        border: '1px solid rgba(255,255,255,0.22)',
+        borderRadius: '1.75rem',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
+    },
+    cardStrong: {
+        background: 'rgba(255,255,255,0.18)',
+        backdropFilter: 'blur(32px)',
+        WebkitBackdropFilter: 'blur(32px)',
+        border: '1px solid rgba(255,255,255,0.28)',
+        borderRadius: '1.75rem',
+        boxShadow: '0 12px 40px rgba(0,0,0,0.22)',
+    },
+    nav: {
+        background: 'rgba(255,255,255,0.15)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        border: '1px solid rgba(255,255,255,0.25)',
+        borderRadius: '9999px',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+    },
+    navLinks: {
+        background: 'rgba(255,255,255,0.88)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        border: '1px solid rgba(255,255,255,0.5)',
+        borderRadius: '9999px',
+        boxShadow: '0 2px 12px rgba(0,0,0,0.1)',
+    },
+    conf: {
+        background: 'rgba(255,255,255,0.1)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        border: '1px solid rgba(255,255,255,0.18)',
+        borderRadius: '1.25rem',
+    },
+    badge: {
+        background: 'rgba(255,255,255,0.15)',
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
+        border: '1px solid rgba(255,255,255,0.25)',
+        borderRadius: '9999px',
+        padding: '0.35rem 1rem',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '0.4rem',
+    },
+    listItem: {
+        background: 'rgba(255,255,255,0.08)',
+        border: '1px solid rgba(255,255,255,0.15)',
+        borderRadius: '0.875rem',
+    },
+    listItemPrimary: {
+        background: 'rgba(251,146,60,0.18)',
+        border: '1px solid rgba(251,146,60,0.35)',
+        borderRadius: '0.875rem',
+    },
+};
+
 const GuessingPage = () => {
-    const container = useRef(null);
+    const [step, setStep] = useState(0);
+    const [history, setHistory] = useState([]);
+    const [done, setDone] = useState(false);
+    const [animKey, setAnimKey] = useState(0);
 
-    useGSAP(() => {
-        const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    const confidence = CONFIDENCE[Math.min(step, CONFIDENCE.length - 1)];
 
-        tl.from('.overlay', { opacity: 0, duration: 1.5 })
-            .from('.nav-item', { y: -30, opacity: 0, duration: 0.8, stagger: 0.1 }, '-=1')
-            .from('.main-card', { y: 50, opacity: 0, duration: 1 }, '-=0.6')
-            .from('.question-element', { y: 20, opacity: 0, duration: 0.6, stagger: 0.1 }, '-=0.5')
-            .from('.side-card', { y: 50, opacity: 0, duration: 0.8, stagger: 0.15 }, '-=0.8')
-            .from('.list-item', { x: 16, opacity: 0, duration: 0.45, stagger: 0.08 }, '-=0.5')
-            .from('.confidence-element', { scale: 0.92, opacity: 0, duration: 0.5 }, '-=0.3')
-            .from('.progress-fill', { width: '0%', duration: 1.2, ease: 'power4.out' }, '-=0.2');
-    }, { scope: container });
+    const handleAnswer = (answer) => {
+        const current = QUESTIONS[step];
+        setHistory(prev => [...prev, { q: current, a: answer }]);
+        if (step + 1 >= QUESTIONS.length) {
+            setDone(true);
+        } else {
+            setStep(s => s + 1);
+            setAnimKey(k => k + 1);
+        }
+    };
 
     return (
         <div
-            ref={container}
-            className="relative w-full h-screen bg-cover bg-center bg-no-repeat overflow-hidden font-sans flex flex-col"
-            style={{ backgroundImage: `url(${heroBg})` }}
+            style={{
+                backgroundImage: `url(${heroBg})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat',
+                fontFamily: "'Inter', 'Segoe UI', sans-serif",
+                width: '100%',
+                height: '100vh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                position: 'relative',
+            }}
         >
-            {/* Overlay */}
-            <div className="overlay absolute inset-0 bg-black/25 pointer-events-none" />
+            {/* Dark overlay for readability */}
+            <div style={{
+                position: 'absolute', inset: 0,
+                background: 'rgba(0,0,0,0.35)',
+                pointerEvents: 'none',
+            }} />
 
-            {/* Navigation */}
-            <nav className="relative z-10 flex items-center justify-between px-10 py-6 shrink-0">
-                <div className="nav-item text-white text-2xl tracking-tight drop-shadow-sm">
-                    <span className="font-bold">CricGuess </span>
-                    <span className="font-normal opacity-90">AI</span>
+            {/* ── NAV ── */}
+            <nav style={{
+                position: 'relative', zIndex: 10,
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                padding: '1.25rem 2.5rem',
+                flexShrink: 0,
+            }}>
+                <div style={{
+                    color: 'white', fontSize: '1.4rem', fontWeight: 700,
+                    letterSpacing: '-0.02em', textShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                }}>
+                    CricGuess <span style={{ fontWeight: 300, opacity: 0.7 }}>AI</span>
                 </div>
 
-                <div className="nav-item hidden md:flex items-center space-x-8 bg-white px-8 py-3 rounded-full text-sm font-medium text-gray-800 shadow-sm">
-                    <a href="#" className="hover:text-gray-500 transition-colors">Dashboard</a>
-                    <a href="#" className="hover:text-gray-500 transition-colors">Leaderboard</a>
-                    <a href="#" className="hover:text-gray-500 transition-colors">Matches</a>
-                    <a href="#" className="hover:text-gray-500 transition-colors">Rules</a>
+                <div style={{ ...glass.navLinks, display: 'flex', alignItems: 'center', gap: '2rem', padding: '0.6rem 2rem' }}>
+                    {['Dashboard', 'Leaderboard', 'Matches', 'Rules'].map(l => (
+                        <a key={l} href="#" style={{
+                            textDecoration: 'none', fontSize: '0.875rem',
+                            fontWeight: 500, color: '#374151',
+                            transition: 'color 0.2s',
+                        }}
+                            onMouseEnter={e => e.target.style.color = '#f97316'}
+                            onMouseLeave={e => e.target.style.color = '#374151'}
+                        >{l}</a>
+                    ))}
                 </div>
 
-                <div className="nav-item flex items-center space-x-6 bg-white px-6 py-3 rounded-full text-gray-800 shadow-sm">
-                    <button className="hover:text-gray-500 transition-colors"><Search size={18} strokeWidth={2} /></button>
-                    <button className="hover:text-gray-500 transition-colors"><User size={18} strokeWidth={2} /></button>
-                    <button className="hover:text-gray-500 transition-colors"><ArrowRightLeft size={18} strokeWidth={2} /></button>
-                    <button className="relative hover:text-gray-500 transition-colors">
-                        <Target size={18} strokeWidth={2} />
-                        <span className="absolute -top-1 -right-1 w-2 h-2 bg-orange-500 rounded-full" />
+                <div style={{ ...glass.nav, display: 'flex', alignItems: 'center', gap: '1.2rem', padding: '0.6rem 1.4rem' }}>
+                    {[Search, User, ArrowRightLeft].map((Icon, i) => (
+                        <button key={i} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.85)', display: 'flex', alignItems: 'center' }}>
+                            <Icon size={16} />
+                        </button>
+                    ))}
+                    <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.85)', position: 'relative', display: 'flex', alignItems: 'center' }}>
+                        <Target size={16} />
+                        <span style={{
+                            position: 'absolute', top: '-4px', right: '-4px',
+                            width: '8px', height: '8px', background: '#f97316',
+                            borderRadius: '50%',
+                        }} />
                     </button>
                 </div>
             </nav>
 
-            {/* Main Content */}
-            <main className="relative z-10 flex-1 w-full max-w-[90rem] mx-auto px-8 pb-8 flex flex-col lg:flex-row gap-5 overflow-hidden">
+            {/* ── MAIN ── */}
+            <main style={{
+                position: 'relative', zIndex: 10,
+                flex: 1,
+                maxWidth: '90rem', width: '100%', margin: '0 auto',
+                padding: '0 2rem 1.5rem',
+                display: 'flex', gap: '1.25rem',
+                overflow: 'hidden',
+            }}>
 
                 {/* ── LEFT: Question Card ── */}
-                <div className="main-card w-full lg:w-[52%] bg-white rounded-[2rem] p-8 shadow-xl flex flex-col justify-center items-center text-center relative overflow-hidden">
-                    {/* Top accent line */}
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-gray-100 via-gray-300 to-gray-100 opacity-60" />
+                <div style={{
+                    ...glass.cardStrong,
+                    width: '52%', display: 'flex', flexDirection: 'column', overflow: 'hidden',
+                }}>
+                    {/* top accent strip */}
+                    <div style={{
+                        height: '3px', width: '100%',
+                        background: 'linear-gradient(90deg, #f97316, #fbbf24, #f97316)',
+                        borderRadius: '1.75rem 1.75rem 0 0',
+                        flexShrink: 0,
+                    }} />
 
-                    {/* Question badge */}
-                    <span className="question-element inline-flex items-center gap-1.5 text-xs font-bold text-gray-400 uppercase tracking-widest mb-5 bg-gray-50 px-4 py-1.5 rounded-full border border-gray-100 shadow-sm">
-                        Question #4
-                    </span>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '1.75rem 2rem', overflow: 'hidden' }}>
 
-                    {/* Question text */}
-                    <h2 className="question-element text-3xl md:text-[2.6rem] font-medium text-gray-800 mb-10 leading-snug max-w-md">
-                        Is your player a <span className="text-gray-500">batsman?</span>
-                    </h2>
-
-                    {/* Answer Buttons */}
-                    <div className="flex flex-col sm:flex-row justify-center gap-3.5 w-full max-w-md">
-                        <button className="question-element group flex-1 flex items-center justify-center gap-2.5 bg-white border-2 border-gray-100 text-gray-700 px-6 py-4 rounded-2xl font-semibold hover:bg-gray-50 hover:border-gray-200 hover:shadow-md transition-all duration-300 shadow-sm text-base">
-                            <span className="w-7 h-7 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition-colors">
-                                <Check size={15} className="text-gray-500" strokeWidth={2.5} />
-                            </span>
-                            Yes
-                        </button>
-
-                        <button className="question-element group flex-1 flex items-center justify-center gap-2.5 bg-white border-2 border-gray-100 text-gray-700 px-6 py-4 rounded-2xl font-semibold hover:bg-gray-50 hover:border-gray-200 hover:shadow-md transition-all duration-300 shadow-sm text-base">
-                            <span className="w-7 h-7 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition-colors">
-                                <X size={15} className="text-gray-500" strokeWidth={2.5} />
-                            </span>
-                            No
-                        </button>
-
-                        <button className="question-element group flex-1 flex items-center justify-center gap-2.5 bg-white border-2 border-gray-100 text-gray-700 px-6 py-4 rounded-2xl font-semibold hover:bg-gray-50 hover:border-gray-200 hover:shadow-md transition-all duration-300 shadow-sm text-base">
-                            <span className="w-7 h-7 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition-colors">
-                                <HelpCircle size={15} className="text-gray-500" strokeWidth={2.5} />
-                            </span>
-                            Maybe
-                        </button>
-                    </div>
-
-                    {/* Bottom hint */}
-                    <p className="question-element text-xs text-gray-300 font-medium mt-8 tracking-wide">
-                        Answer to narrow down the prediction
-                    </p>
-                </div>
-
-                {/* ── RIGHT: Two stacked cards ── */}
-                <div className="w-full lg:w-[48%] flex flex-col gap-5 overflow-hidden">
-
-                    {/* Card 1: Past History */}
-                    <div className="side-card flex-[1.1] bg-white/95 backdrop-blur-sm rounded-[2rem] p-6 shadow-xl flex flex-col border border-white/50 overflow-hidden">
-                        <div className="flex items-center gap-2 mb-4">
-                            <div className="w-6 h-6 rounded-lg bg-gray-100 flex items-center justify-center">
-                                <Activity size={13} className="text-gray-500" />
-                            </div>
-                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Past History</h3>
+                        {/* progress dots */}
+                        <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '1.4rem', flexShrink: 0 }}>
+                            {QUESTIONS.map((_, i) => (
+                                <div key={i} style={{
+                                    height: '5px',
+                                    borderRadius: '9999px',
+                                    flex: i === step ? 2 : 1,
+                                    background: i < step ? '#f97316' : i === step ? 'rgba(249,115,22,0.6)' : 'rgba(255,255,255,0.15)',
+                                    transition: 'all 0.4s ease',
+                                }} />
+                            ))}
                         </div>
 
-                        <div className="flex-1 flex flex-col gap-2.5 overflow-y-auto pr-1">
-                            {[
-                                { q: 'Plays for India?', a: 'Yes' },
-                                { q: 'Currently active?', a: 'Yes' },
-                                { q: 'Age over 30?', a: 'No' },
-                                { q: 'Right-handed batsman?', a: 'Yes' },
-                                { q: 'Is a bowler?', a: 'No' },
-                            ].map((item, i) => (
-                                <div key={i} className="list-item flex items-center justify-between px-4 py-3 bg-gray-50 rounded-xl border border-gray-100/80">
-                                    <span className="text-gray-600 font-medium text-sm">{item.q}</span>
-                                    <span className={`font-bold text-xs px-3 py-1 rounded-full shadow-sm ${
-                                        item.a === 'Yes'
-                                            ? 'bg-white text-gray-700 border border-gray-100'
-                                            : 'bg-white text-gray-400 border border-gray-100'
-                                    }`}>{item.a}</span>
+                        {/* badge */}
+                        <div style={{ ...glass.badge, marginBottom: '1.25rem', alignSelf: 'flex-start', flexShrink: 0 }}>
+                            <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                                Question #{step + 1} of {QUESTIONS.length}
+                            </span>
+                        </div>
+
+                        {/* question text */}
+                        {done ? (
+                            <div key={`done-${animKey}`} style={{
+                                flex: 1, display: 'flex', flexDirection: 'column',
+                                alignItems: 'center', justifyContent: 'center', textAlign: 'center',
+                            }}>
+                                <div style={{
+                                    width: '64px', height: '64px', borderRadius: '50%',
+                                    background: 'rgba(249,115,22,0.2)', border: '2px solid rgba(249,115,22,0.4)',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem',
+                                }}>
+                                    <Zap size={28} color="#f97316" />
+                                </div>
+                                <h2 style={{ fontSize: '1.9rem', fontWeight: 700, color: 'white', margin: '0 0 0.5rem' }}>All done!</h2>
+                                <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.875rem', margin: 0 }}>The AI is making its final prediction…</p>
+                            </div>
+                        ) : (
+                            <h2 key={`q-${animKey}`} style={{
+                                fontSize: '1.85rem', fontWeight: 600,
+                                color: 'white', lineHeight: 1.35,
+                                marginBottom: '1.5rem', flex: '0 0 auto',
+                                animation: 'fadeSlideUp 0.4s ease forwards',
+                            }}>
+                                {QUESTIONS[step].split(' ').map((word, i, arr) =>
+                                    i === arr.length - 1
+                                        ? <span key={i} style={{ color: '#fb923c' }}>{word}</span>
+                                        : <span key={i}>{word} </span>
+                                )}
+                            </h2>
+                        )}
+
+                        {/* ── YES / NO / MAYBE buttons ── */}
+                        {!done && (
+                            <div style={{ display: 'flex', gap: '0.875rem', marginBottom: '1.5rem', flexShrink: 0 }}>
+
+                                {/* YES */}
+                                <button
+                                    onClick={() => handleAnswer('Yes')}
+                                    style={{
+                                        flex: 1, borderRadius: '1.25rem', padding: '1.1rem 0.5rem',
+                                        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem',
+                                        background: 'rgba(16,185,129,0.85)',
+                                        border: '1.5px solid rgba(52,211,153,0.7)',
+                                        cursor: 'pointer',
+                                        boxShadow: '0 4px 20px rgba(16,185,129,0.35), inset 0 1px 0 rgba(255,255,255,0.2)',
+                                        transition: 'all 0.2s ease',
+                                        backdropFilter: 'blur(8px)',
+                                    }}
+                                    onMouseEnter={e => { e.currentTarget.style.background = 'rgba(16,185,129,0.95)'; e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 28px rgba(16,185,129,0.45), inset 0 1px 0 rgba(255,255,255,0.25)'; }}
+                                    onMouseLeave={e => { e.currentTarget.style.background = 'rgba(16,185,129,0.85)'; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 20px rgba(16,185,129,0.35), inset 0 1px 0 rgba(255,255,255,0.2)'; }}
+                                    onMouseDown={e => { e.currentTarget.style.transform = 'scale(0.96)'; }}
+                                    onMouseUp={e => { e.currentTarget.style.transform = 'translateY(-2px)'; }}
+                                >
+                                    <span style={{
+                                        width: '42px', height: '42px', borderRadius: '50%',
+                                        background: 'rgba(255,255,255,0.22)',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    }}>
+                                        <Check size={22} strokeWidth={2.5} color="white" />
+                                    </span>
+                                    <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'white', letterSpacing: '0.05em' }}>Yes</span>
+                                </button>
+
+                                {/* NO */}
+                                <button
+                                    onClick={() => handleAnswer('No')}
+                                    style={{
+                                        flex: 1, borderRadius: '1.25rem', padding: '1.1rem 0.5rem',
+                                        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem',
+                                        background: 'rgba(239,68,68,0.85)',
+                                        border: '1.5px solid rgba(252,165,165,0.5)',
+                                        cursor: 'pointer',
+                                        boxShadow: '0 4px 20px rgba(239,68,68,0.35), inset 0 1px 0 rgba(255,255,255,0.2)',
+                                        transition: 'all 0.2s ease',
+                                        backdropFilter: 'blur(8px)',
+                                    }}
+                                    onMouseEnter={e => { e.currentTarget.style.background = 'rgba(220,38,38,0.95)'; e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 28px rgba(239,68,68,0.45), inset 0 1px 0 rgba(255,255,255,0.25)'; }}
+                                    onMouseLeave={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.85)'; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 20px rgba(239,68,68,0.35), inset 0 1px 0 rgba(255,255,255,0.2)'; }}
+                                    onMouseDown={e => { e.currentTarget.style.transform = 'scale(0.96)'; }}
+                                    onMouseUp={e => { e.currentTarget.style.transform = 'translateY(-2px)'; }}
+                                >
+                                    <span style={{
+                                        width: '42px', height: '42px', borderRadius: '50%',
+                                        background: 'rgba(255,255,255,0.22)',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    }}>
+                                        <X size={22} strokeWidth={2.5} color="white" />
+                                    </span>
+                                    <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'white', letterSpacing: '0.05em' }}>No</span>
+                                </button>
+
+                                {/* MAYBE */}
+                                <button
+                                    onClick={() => handleAnswer('Maybe')}
+                                    style={{
+                                        flex: 1, borderRadius: '1.25rem', padding: '1.1rem 0.5rem',
+                                        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem',
+                                        background: 'rgba(245,158,11,0.85)',
+                                        border: '1.5px solid rgba(252,211,77,0.6)',
+                                        cursor: 'pointer',
+                                        boxShadow: '0 4px 20px rgba(245,158,11,0.35), inset 0 1px 0 rgba(255,255,255,0.2)',
+                                        transition: 'all 0.2s ease',
+                                        backdropFilter: 'blur(8px)',
+                                    }}
+                                    onMouseEnter={e => { e.currentTarget.style.background = 'rgba(217,119,6,0.95)'; e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 28px rgba(245,158,11,0.45), inset 0 1px 0 rgba(255,255,255,0.25)'; }}
+                                    onMouseLeave={e => { e.currentTarget.style.background = 'rgba(245,158,11,0.85)'; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 20px rgba(245,158,11,0.35), inset 0 1px 0 rgba(255,255,255,0.2)'; }}
+                                    onMouseDown={e => { e.currentTarget.style.transform = 'scale(0.96)'; }}
+                                    onMouseUp={e => { e.currentTarget.style.transform = 'translateY(-2px)'; }}
+                                >
+                                    <span style={{
+                                        width: '42px', height: '42px', borderRadius: '50%',
+                                        background: 'rgba(255,255,255,0.22)',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    }}>
+                                        <HelpCircle size={22} strokeWidth={2.5} color="white" />
+                                    </span>
+                                    <span style={{ fontSize: '0.875rem', fontWeight: 700, color: 'white', letterSpacing: '0.05em' }}>Maybe</span>
+                                </button>
+                            </div>
+                        )}
+
+                        {/* ── CONFIDENCE ── */}
+                        <div style={{ ...glass.conf, padding: '1.25rem', marginTop: 'auto', flexShrink: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    <div style={{
+                                        width: '28px', height: '28px', borderRadius: '8px',
+                                        background: 'rgba(249,115,22,0.2)', border: '1px solid rgba(249,115,22,0.3)',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    }}>
+                                        <Zap size={14} color="#fb923c" />
+                                    </div>
+                                    <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                                        AI Confidence
+                                    </span>
+                                </div>
+                                <span style={{
+                                    fontSize: '0.65rem', fontWeight: 700, padding: '0.25rem 0.75rem',
+                                    borderRadius: '9999px',
+                                    background: confidence >= 70 ? 'rgba(16,185,129,0.2)' : confidence >= 50 ? 'rgba(245,158,11,0.2)' : 'rgba(239,68,68,0.2)',
+                                    color: confidence >= 70 ? '#34d399' : confidence >= 50 ? '#fbbf24' : '#f87171',
+                                    border: `1px solid ${confidence >= 70 ? 'rgba(52,211,153,0.3)' : confidence >= 50 ? 'rgba(251,191,36,0.3)' : 'rgba(248,113,113,0.3)'}`,
+                                }}>
+                                    {confidence >= 70 ? 'High' : confidence >= 50 ? 'Medium' : 'Low'} Confidence
+                                </span>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.25rem', marginBottom: '0.75rem' }}>
+                                <span style={{ fontSize: '3.5rem', fontWeight: 900, color: 'white', lineHeight: 1 }}>
+                                    {confidence}
+                                </span>
+                                <span style={{ fontSize: '1.5rem', fontWeight: 700, color: 'rgba(255,255,255,0.3)', marginBottom: '0.3rem' }}>%</span>
+                                <p style={{ marginLeft: 'auto', fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', marginBottom: '0.3rem', maxWidth: '120px', textAlign: 'right', lineHeight: 1.4 }}>
+                                    Based on {step} answer{step !== 1 ? 's' : ''} so far
+                                </p>
+                            </div>
+
+                            <div style={{ width: '100%', height: '10px', background: 'rgba(255,255,255,0.1)', borderRadius: '9999px', overflow: 'hidden' }}>
+                                <div style={{
+                                    height: '100%', borderRadius: '9999px',
+                                    background: 'linear-gradient(90deg, #f97316, #fbbf24)',
+                                    width: `${confidence}%`,
+                                    transition: 'width 0.7s cubic-bezier(0.4,0,0.2,1)',
+                                    boxShadow: '0 0 12px rgba(251,146,60,0.6)',
+                                }} />
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.4rem' }}>
+                                <span style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.25)', fontWeight: 500 }}>Uncertain</span>
+                                <span style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.25)', fontWeight: 500 }}>Certain</span>
+                            </div>
+                        </div>
+
+                        <p style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.3)', fontWeight: 500, marginTop: '0.875rem', textAlign: 'center', letterSpacing: '0.05em', flexShrink: 0 }}>
+                            Answer each question to narrow down the prediction
+                        </p>
+                    </div>
+                </div>
+
+                {/* ── RIGHT: History + Players ── */}
+                <div style={{ width: '48%', display: 'flex', flexDirection: 'column', gap: '1.25rem', overflow: 'hidden' }}>
+
+                    {/* Past History */}
+                    <div style={{ ...glass.card, flex: '1.1', padding: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', flexShrink: 0 }}>
+                            <div style={{
+                                width: '24px', height: '24px', borderRadius: '6px',
+                                background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.15)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            }}>
+                                <Activity size={12} color="rgba(255,255,255,0.6)" />
+                            </div>
+                            <h3 style={{ fontSize: '0.65rem', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.12em', margin: 0 }}>
+                                Past History
+                            </h3>
+                            <span style={{ marginLeft: 'auto', fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)' }}>{history.length} answered</span>
+                        </div>
+
+                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.5rem', overflowY: 'auto', minHeight: 0, paddingRight: '2px' }}>
+                            {history.length === 0 && (
+                                <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', textAlign: 'center', marginTop: '1rem' }}>
+                                    No answers yet — start clicking!
+                                </p>
+                            )}
+                            {history.map((item, i) => {
+                                const c = answerColor(item.a);
+                                return (
+                                    <div key={i} style={{
+                                        ...glass.listItem,
+                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                        padding: '0.75rem 1rem', flexShrink: 0,
+                                    }}>
+                                        <span style={{ color: 'rgba(255,255,255,0.8)', fontWeight: 500, fontSize: '0.875rem' }}>{item.q}</span>
+                                        <span style={{
+                                            fontWeight: 700, fontSize: '0.7rem', padding: '0.25rem 0.75rem',
+                                            borderRadius: '9999px', background: c.bg, color: c.color, border: c.border,
+                                            flexShrink: 0, marginLeft: '0.75rem',
+                                        }}>
+                                            {item.a}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Guessed Players */}
+                    <div style={{ ...glass.card, flex: 1, padding: '1.5rem', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexShrink: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <div style={{
+                                    width: '24px', height: '24px', borderRadius: '6px',
+                                    background: 'rgba(249,115,22,0.2)', border: '1px solid rgba(249,115,22,0.3)',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}>
+                                    <TrendingUp size={12} color="#fb923c" />
+                                </div>
+                                <h3 style={{ fontSize: '0.65rem', fontWeight: 700, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.12em', margin: 0 }}>
+                                    Guessed Players
+                                </h3>
+                            </div>
+                            <span style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)', fontWeight: 500 }}>Top matches</span>
+                        </div>
+
+                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.5rem', overflowY: 'auto', minHeight: 0, paddingRight: '2px' }}>
+                            {players.map((p) => (
+                                <div key={p.rank} style={{
+                                    ...(p.primary ? glass.listItemPrimary : glass.listItem),
+                                    position: 'relative', display: 'flex', alignItems: 'center',
+                                    justifyContent: 'space-between', padding: '0.75rem 1rem',
+                                    flexShrink: 0, overflow: 'hidden',
+                                }}>
+                                    {/* background fill bar */}
+                                    <div style={{
+                                        position: 'absolute', left: 0, top: 0, height: '100%',
+                                        width: `${p.pct}%`,
+                                        background: p.primary ? 'rgba(251,146,60,0.12)' : 'rgba(255,255,255,0.04)',
+                                        transition: 'width 0.6s ease',
+                                    }} />
+                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '0.75rem', zIndex: 1 }}>
+                                        <div style={{
+                                            width: '32px', height: '32px', borderRadius: '50%',
+                                            background: p.primary ? 'rgba(249,115,22,0.25)' : 'rgba(255,255,255,0.08)',
+                                            border: `1px solid ${p.primary ? 'rgba(249,115,22,0.4)' : 'rgba(255,255,255,0.15)'}`,
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                            fontSize: '0.75rem', fontWeight: 700,
+                                            color: p.primary ? '#fb923c' : 'rgba(255,255,255,0.5)',
+                                        }}>
+                                            {p.rank}
+                                        </div>
+                                        <div>
+                                            <p style={{ fontWeight: 600, fontSize: '0.875rem', color: p.primary ? 'white' : 'rgba(255,255,255,0.75)', margin: 0, lineHeight: 1.2 }}>{p.name}</p>
+                                            <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.7rem', margin: 0 }}>{p.role}</p>
+                                        </div>
+                                    </div>
+                                    <span style={{
+                                        position: 'relative', zIndex: 1,
+                                        fontWeight: 700, fontSize: '0.875rem',
+                                        color: p.primary ? '#fb923c' : 'rgba(255,255,255,0.4)',
+                                    }}>
+                                        {p.pct}%
+                                    </span>
                                 </div>
                             ))}
                         </div>
                     </div>
-
-                    {/* Card 2: Prediction Playlist */}
-                    <div className="side-card flex-1 bg-white/95 backdrop-blur-sm rounded-[2rem] p-6 shadow-xl flex flex-col border border-white/50 overflow-hidden">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-2">
-                                <div className="w-6 h-6 rounded-lg bg-orange-50 border border-orange-100 flex items-center justify-center">
-                                    <TrendingUp size={13} className="text-orange-400" />
-                                </div>
-                                <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Prediction Playlist</h3>
-                            </div>
-                            <span className="text-xs text-gray-300 font-medium">Top matches</span>
-                        </div>
-
-                        <div className="confidence-element flex flex-col gap-2.5">
-                            {/* #1 Prediction */}
-                            <div className="list-item relative flex items-center justify-between px-4 py-3 bg-orange-50/60 rounded-xl border border-orange-100/70 overflow-hidden">
-                                <div className="absolute left-0 top-0 h-full bg-orange-100/50 rounded-xl" style={{ width: '64%' }} />
-                                <div className="relative flex items-center gap-3 z-10">
-                                    <div className="w-8 h-8 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-xs font-bold text-orange-500">1</div>
-                                    <div className="text-left">
-                                        <p className="text-gray-800 font-semibold text-sm leading-tight">Shubman Gill</p>
-                                        <p className="text-gray-400 text-xs">Batsman · India</p>
-                                    </div>
-                                </div>
-                                <span className="relative z-10 text-orange-500 font-bold text-sm">64%</span>
-                            </div>
-
-                            {/* #2 Prediction */}
-                            <div className="list-item relative flex items-center justify-between px-4 py-3 bg-gray-50 rounded-xl border border-gray-100 overflow-hidden">
-                                <div className="absolute left-0 top-0 h-full bg-gray-200/40 rounded-xl" style={{ width: '22%' }} />
-                                <div className="relative flex items-center gap-3 z-10">
-                                    <div className="w-8 h-8 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-xs font-bold text-gray-400">2</div>
-                                    <div className="text-left">
-                                        <p className="text-gray-600 font-semibold text-sm leading-tight">Ishan Kishan</p>
-                                        <p className="text-gray-400 text-xs">WK-Batsman · India</p>
-                                    </div>
-                                </div>
-                                <span className="relative z-10 text-gray-400 font-bold text-sm">22%</span>
-                            </div>
-
-                            {/* #3 Prediction */}
-                            <div className="list-item relative flex items-center justify-between px-4 py-3 bg-gray-50 rounded-xl border border-gray-100 overflow-hidden">
-                                <div className="absolute left-0 top-0 h-full bg-gray-200/40 rounded-xl" style={{ width: '14%' }} />
-                                <div className="relative flex items-center gap-3 z-10">
-                                    <div className="w-8 h-8 rounded-full bg-white border border-gray-100 shadow-sm flex items-center justify-center text-xs font-bold text-gray-400">3</div>
-                                    <div className="text-left">
-                                        <p className="text-gray-600 font-semibold text-sm leading-tight">Ruturaj Gaikwad</p>
-                                        <p className="text-gray-400 text-xs">Batsman · India</p>
-                                    </div>
-                                </div>
-                                <span className="relative z-10 text-gray-400 font-bold text-sm">14%</span>
-                            </div>
-                        </div>
-
-                        {/* Confidence bar */}
-                        <div className="mt-4 pt-4 border-t border-gray-100">
-                            <div className="flex justify-between items-center mb-2">
-                                <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">AI Confidence</span>
-                                <span className="text-sm font-bold text-gray-700">64%</span>
-                            </div>
-                            <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                                <div className="progress-fill h-full bg-orange-400 rounded-full" style={{ width: '64%' }} />
-                            </div>
-                        </div>
-                    </div>
-
                 </div>
             </main>
 
-            {/* Footer divider */}
-            <div className="absolute bottom-6 left-0 w-full px-10 z-10 hidden md:block">
-                <div className="w-full h-[1px] bg-white/20" />
-            </div>
+            <style>{`
+                @keyframes fadeSlideUp {
+                    from { opacity: 0; transform: translateY(16px); }
+                    to   { opacity: 1; transform: translateY(0); }
+                }
+                ::-webkit-scrollbar { width: 4px; }
+                ::-webkit-scrollbar-track { background: transparent; }
+                ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 9999px; }
+                ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.25); }
+            `}</style>
         </div>
     );
 };
