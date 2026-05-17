@@ -3,9 +3,11 @@ import heroBg from '../assets/hero4.jpg';
 import { Search, User, ArrowRightLeft, Target } from 'lucide-react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { useNavigate } from 'react-router-dom';
 
 const LandingPage = () => {
     const container = useRef(null);
+    const navigate = useNavigate();
 
     useGSAP(() => {
         const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
@@ -102,7 +104,7 @@ const LandingPage = () => {
                     <p className="footer-item text-white text-sm font-medium tracking-wide drop-shadow-md">
                         Powered by AI Analytics
                     </p>
-                    <button className="footer-item bg-white text-black px-8 py-3 rounded-full text-sm font-semibold hover:bg-gray-100 transition-colors shadow-sm">
+                    <button className="footer-item bg-white text-black px-8 py-3 rounded-full text-sm font-semibold hover:bg-gray-100 transition-colors shadow-sm" onClick={() => navigate('/game')}>
                         Start Guessing
                     </button>
                 </div>
